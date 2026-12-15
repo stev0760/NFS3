@@ -126,7 +126,7 @@ well. Alt+Enter switches full screen.
 
 ## Build it yourself
 
-[docs/BUILDING.md](docs/BUILDING.md) covers it: the recompiler, the Windows build and the PS3 and PS Vita
+[docs/BUILDING.md](docs/BUILDING.md) covers it: the recompiler, the Windows and Linux builds and the PS3 and PS Vita
 packages, with or without the game data inside.
 
 ## How it works

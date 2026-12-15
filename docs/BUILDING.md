@@ -5,7 +5,8 @@ Every build starts from your own copy of the game with the Modern Patch v1.6.1. 
 lands in `_work/`, which git ignores. **Never share `_work/`:** it holds the game's data and the code
 translated from its program.
 
-The scripts are written for Windows. Run them from the repository's root with `python -I`.
+The scripts are written for Windows; the Linux build (section 5) uses the same recompiler and CMake
+files. Run them from the repository's root with `python -I`.
 
 ## 1. What you need
 
@@ -16,6 +17,9 @@ The scripts are written for Windows. Run them from the repository's root with `p
   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
   pacman -S mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libepoxy
   ```
+- **For Linux builds:** GCC, CMake, Ninja, SDL2 (or sdl2-compat) and libepoxy, with their development
+  files. On Arch Linux: `pacman -S gcc cmake ninja sdl2-compat libepoxy`; on Debian and Ubuntu:
+  `apt install gcc cmake ninja-build libsdl2-dev libepoxy-dev`.
 - **For PS3 builds:**
   - a ps3dev toolchain with ppu-gcc;
   - the PSL1GHT source;
@@ -83,7 +87,33 @@ _work\build-pc\nfs3.exe _work\game
 | `NFS3_KEYS` | a scripted key sequence |
 | `--trace-api` | logs every Windows call |
 
-## 5. PS3
+## 5. Linux
+
+The same program as the Windows build: SDL2 for the window, sound and controllers, and OpenGL 2.1
+through libepoxy. Steps 2 and 3 are the same; where the system's Python refuses `pip install`, put
+capstone and pefile in a virtual environment:
+
+```
+python3 -m venv _work/venv
+_work/venv/bin/pip install capstone pefile
+_work/venv/bin/python -I tools/lifter/lift.py _work/game/nfs3.exe _work/gen
+```
+
+Then build and start it:
+
+```
+cmake -S . -B _work/build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build _work/build-linux
+_work/build-linux/nfs3 _work/game
+```
+
+- **Game folder:** a Windows installation's folder works as it is. File names are matched without
+  regard to case, as on the consoles.
+- **Saves and log:** in `USER` beside the program, as on Windows.
+- **Older graphics:** on a weak GPU, set a lower `resolution` in `USER/port.txt` (for example
+  `768x480`; the height must be at least 480). Below about 43 fps the race runs slower than real time.
+
+## 6. PS3
 
 ```
 python -I tools/ps3/build_psl1ght.py                   (once)
@@ -102,7 +132,7 @@ python -I tools/ps3/package.py --no-data                (a PKG without the game 
   driver's culling and vertex fix-ups then run on six SPUs (`src/thrash/vjob.h`,
   `src/platform/ps3/spu/`). The picture is the same; the frame rate measured no different.
 
-## 6. PS Vita
+## 7. PS Vita
 
 ```
 python -I tools/vita/build_vita.py                      (eboot.bin and nfs3_update.vpk, no game files)
@@ -116,7 +146,7 @@ python -I tools/vita/build_vita.py --full               (also nfs3_full.vpk, wit
   - GXP files put in `_work/vita/shaders` are built into the eboot. A Vita running that build needs no
     shader compiler.
 
-## 7. Release files
+## 8. Release files
 
 ```
 python -I tools/release.py --version 1.0
@@ -127,7 +157,7 @@ python -I tools/release.py --version 1.0
   `NFS3-v1.0-PSVita-nodata.vpk`, their READMEs and `SHA256SUMS.txt`, all in `_work/release/v1.0`.
 - **Game data:** none of them holds any.
 
-## 8. Checking a recompiler change
+## 9. Checking a recompiler change
 
 ```
 python -I tools/det_check.py --save base                (before the change)

@@ -18,6 +18,8 @@
 #if defined(_WIN32)
 #include <windows.h>
 #include <bcrypt.h>
+#elif defined(__linux__)
+#include <sys/random.h>
 #elif defined(__PPU__)
 #include <lv2/system.h>
 #else
@@ -29,6 +31,15 @@ int mbedtls_hardware_poll(void *data, unsigned char *out, size_t len, size_t *ol
     (void)data;
 #if defined(_WIN32)
     if (BCryptGenRandom(NULL, out, (ULONG)len, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return -1;
+#elif defined(__linux__)
+    {
+        size_t k = 0;
+        while (k < len) {
+            ssize_t n = getrandom(out + k, len - k, 0);
+            if (n <= 0) return -1;
+            k += (size_t)n;
+        }
+    }
 #elif defined(__PPU__)
     {
         size_t k = 0;

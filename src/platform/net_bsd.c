@@ -1,5 +1,5 @@
-/* Host networking (net.h) over BSD sockets: Winsock on the PC build, libnet on the PS3, SceNet
- * through newlib on the Vita. Every socket is non-blocking; the Winsock layer waits by polling. */
+/* Host networking (net.h) over BSD sockets: Winsock on the PC build, the system's sockets on Linux,
+ * libnet on the PS3, SceNet through newlib on the Vita. Every socket is non-blocking; the Winsock layer waits by polling. */
 #include <stdio.h>
 #include <string.h>
 
@@ -29,6 +29,14 @@ typedef int socklen_t_;
 #include <net/poll.h>
 #include <arpa/inet.h>
 #define CLOSE closesocket
+#elif defined(__linux__)
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <unistd.h>
+#define CLOSE close
 #else                                   /* Vita */
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -49,6 +57,14 @@ typedef socklen_t socklen_t_;
 #define E_RESET ECONNRESET
 #define E_NOTCONN ENOTCONN
 #define SO_NBIO_ 0x1100                 /* SOL_SOCKET option on both consoles */
+#endif
+
+#if defined(_WIN32)
+#define SET_NBIO(s) do { u_long one_ = 1; ioctlsocket((SOCKET)(s), FIONBIO, &one_); } while (0)
+#elif defined(__linux__)
+#define SET_NBIO(s) fcntl((s), F_SETFL, fcntl((s), F_GETFL, 0) | O_NONBLOCK)
+#else
+#define SET_NBIO(s) do { int one_ = 1; setsockopt((s), SOL_SOCKET, SO_NBIO_, &one_, sizeof one_); } while (0)
 #endif
 
 #ifndef TCP_NODELAY
@@ -82,6 +98,8 @@ int pn_init(void) {
         WSADATA w;
         if (WSAStartup(MAKEWORD(2, 2), &w) != 0) { rt_log("net: WSAStartup failed"); return 0; }
     }
+#elif defined(__linux__)
+    /* nothing to start: the sockets are the system's */
 #elif defined(__PPU__)
     if (netInitialize() < 0) { rt_log("net: netInitialize failed"); return 0; }
     sysModuleLoad(SYSMODULE_NETCTL);    /* for the local address (netCtlGetInfo) */
@@ -109,11 +127,7 @@ int pn_init(void) {
 int pn_socket(int tcp) {
     int s = (int)socket(AF_INET, tcp ? SOCK_STREAM : SOCK_DGRAM, 0);
     if (s < 0) return fail();
-#if defined(_WIN32)
-    { u_long one = 1; ioctlsocket((SOCKET)s, FIONBIO, &one); }
-#else
-    { int one = 1; setsockopt(s, SOL_SOCKET, SO_NBIO_, &one, sizeof one); }
-#endif
+    SET_NBIO(s);
     return s;
 }
 
@@ -137,11 +151,7 @@ int pn_accept(int s, uint32_t *ip, uint16_t *port) {
     socklen_t_ n = sizeof a;
     int r = (int)accept(s, (struct sockaddr *)&a, &n);
     if (r < 0) return fail();
-#if defined(_WIN32)
-    { u_long one = 1; ioctlsocket((SOCKET)r, FIONBIO, &one); }
-#else
-    { int one = 1; setsockopt(r, SOL_SOCKET, SO_NBIO_, &one, sizeof one); }
-#endif
+    SET_NBIO(r);
     if (ip) *ip = ntohl(a.sin_addr.s_addr);
     if (port) *port = ntohs(a.sin_port);
     return r;
@@ -230,7 +240,7 @@ uint32_t pn_local_ip(void) {
     memset(&i, 0, sizeof i);
     if (netCtlGetInfo(NET_CTL_INFO_IP_ADDRESS, &i) < 0 || !inet_aton(i.ip_address, &a)) return 0;
     return ntohl(a.s_addr);
-#elif defined(_WIN32)
+#elif defined(_WIN32) || defined(__linux__)
     /* the address the route to the outside leaves from: a UDP "connect" picks it, nothing is sent */
     int s = (int)socket(AF_INET, SOCK_DGRAM, 0);
     uint32_t ip = 0;

@@ -75,7 +75,10 @@ set_source_files_properties(${NFS3_BUILD_ID_C} PROPERTIES GENERATED TRUE)
 add_executable(nfs3 ${NFS3_BUILD_ID_C} src/platform/pc/main_pc.c src/platform/pc/plat_pc.c src/platform/pc/gfx_gl.c src/platform/pc/input_sdl.c src/platform/pc/audio_sdl.c
     src/platform/keyq.c
     src/runtime/autopilot.c)
-target_link_libraries(nfs3 PRIVATE nfs3_runtime nfs3_lifted nfs3_runtime SDL2 epoxy m pthread ws2_32 bcrypt)
+target_link_libraries(nfs3 PRIVATE nfs3_runtime nfs3_lifted nfs3_runtime SDL2 epoxy m pthread)
+if(WIN32)
+    target_link_libraries(nfs3 PRIVATE ws2_32 bcrypt)
+endif()
 add_dependencies(nfs3 nfs3_build_id)
 # exe and window icon: the owner's artwork from tools/make_art.py, when made (resource 1, see main_pc.c)
 set(NFS3_ICON "${CMAKE_SOURCE_DIR}/_work/art/nfs3.ico")
